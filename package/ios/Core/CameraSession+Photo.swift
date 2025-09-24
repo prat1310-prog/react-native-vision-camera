@@ -10,6 +10,13 @@ import AVFoundation
 import Foundation
 
 extension CameraSession {
+  private func hasActiveVideoConnection(for output: AVCapturePhotoOutput) -> Bool {
+    return output.connections.contains { connection in
+      connection.isEnabled && connection.isActive &&
+        connection.inputPorts.contains { $0.mediaType == .video }
+    }
+  }
+
   /**
    Takes a photo.
    `takePhoto` is only available if `photo={true}`.
@@ -32,6 +39,12 @@ extension CameraSession {
       guard let photoOutput = self.photoOutput,
             let videoDeviceInput = self.videoDeviceInput else {
         // Camera is not yet ready
+        promise.reject(error: .session(.cameraNotReady))
+        return
+      }
+
+      guard hasActiveVideoConnection(for: photoOutput) else {
+        // Hardware is still spinning up, wait for the session to deliver frames first.
         promise.reject(error: .session(.cameraNotReady))
         return
       }
